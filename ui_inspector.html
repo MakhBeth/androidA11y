@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flutter UI Inspector</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e1e;
+            color: #e0e0e0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 350px;
+            background: #252526;
+            border-right: 1px solid #3e3e42;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: 16px;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .sidebar-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #cccccc;
+            margin-bottom: 8px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 8px 12px;
+            background: #3c3c3c;
+            border: 1px solid #3e3e42;
+            border-radius: 4px;
+            color: #cccccc;
+            font-size: 13px;
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: #007acc;
+        }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .tree-node {
+            padding: 6px 8px;
+            margin: 2px 0;
+            cursor: pointer;
+            border-radius: 4px;
+            font-size: 13px;
+            user-select: none;
+            transition: background 0.15s;
+        }
+
+        .tree-node:hover {
+            background: #2a2d2e;
+        }
+
+        .tree-node.selected {
+            background: #094771;
+        }
+
+        .tree-node.highlighted {
+            background: #1a472a;
+        }
+
+        .node-icon {
+            display: inline-block;
+            width: 16px;
+            text-align: center;
+            margin-right: 4px;
+            color: #858585;
+        }
+
+        .node-label {
+            color: #4ec9b0;
+        }
+
+        .node-id {
+            color: #9cdcfe;
+            margin-left: 8px;
+            font-size: 11px;
+        }
+
+        .node-desc {
+            color: #ce9178;
+            margin-left: 8px;
+            font-size: 11px;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            padding: 12px 16px;
+            background: #2d2d30;
+            border-bottom: 1px solid #3e3e42;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .toolbar button {
+            padding: 6px 12px;
+            background: #0e639c;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .toolbar button:hover {
+            background: #1177bb;
+        }
+
+        .toolbar button.active {
+            background: #1a7f37;
+        }
+
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: auto;
+            background: #1e1e1e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .device-screen {
+            position: relative;
+            background: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+
+        .device-screen img {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .highlight-box {
+            position: absolute;
+            border: 2px solid #007acc;
+            background: rgba(0, 122, 204, 0.1);
+            pointer-events: all;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .highlight-box:hover {
+            background: rgba(0, 122, 204, 0.2);
+            border-color: #1a9fff;
+        }
+
+        .highlight-box.selected {
+            border-color: #00ff00;
+            background: rgba(0, 255, 0, 0.15);
+        }
+
+        .properties-panel {
+            width: 350px;
+            background: #252526;
+            border-left: 1px solid #3e3e42;
+            overflow-y: auto;
+            padding: 16px;
+        }
+
+        .properties-panel h3 {
+            font-size: 14px;
+            color: #cccccc;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #3e3e42;
+        }
+
+        .property-group {
+            margin-bottom: 16px;
+        }
+
+        .property-group h4 {
+            font-size: 12px;
+            color: #858585;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .property {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 13px;
+            border-bottom: 1px solid #2d2d30;
+        }
+
+        .property-key {
+            color: #9cdcfe;
+            font-weight: 500;
+        }
+
+        .property-value {
+            color: #ce9178;
+            text-align: right;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .stats {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: #858585;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-value {
+            color: #4ec9b0;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>UI Hierarchy</h2>
+            <input type="text" class="search-box" id="searchBox" placeholder="Search elements...">
+        </div>
+        <div class="tree-container" id="treeContainer"></div>
+    </div>
+
+    <div class="main-content">
+        <div class="toolbar">
+            <button id="refreshBtn">🔄 Refresh</button>
+            <button id="toggleOverlayBtn" class="active">👁️ Show Overlays</button>
+            <button id="screenshotBtn">📸 Screenshot</button>
+            <div class="stats">
+                <div class="stat-item">
+                    <span>Elements:</span>
+                    <span class="stat-value" id="elementCount">0</span>
+                </div>
+                <div class="stat-item">
+                    <span>Screen:</span>
+                    <span class="stat-value" id="screenSize">0x0</span>
+                </div>
+            </div>
+        </div>
+        <div class="canvas-container">
+            <div class="device-screen" id="deviceScreen">
+                <img id="screenshot" src="" alt="Device Screenshot">
+                <div class="overlay" id="overlay"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="properties-panel" id="propertiesPanel">
+        <h3>Properties</h3>
+        <p style="color: #858585; font-size: 13px;">Select an element to view its properties</p>
+    </div>
+
+    <script>
+        let uiData = null;
+        let selectedElement = null;
+        let showOverlays = true;
+        let scale = 1;
+
+        // Load UI data
+        async function loadUIData() {
+            try {
+                const response = await fetch('ui_data.json');
+                uiData = await response.json();
+                renderTree();
+                renderOverlays();
+                updateStats();
+            } catch (error) {
+                console.error('Error loading UI data:', error);
+            }
+        }
+
+        // Render tree view
+        function renderTree() {
+            const container = document.getElementById('treeContainer');
+            container.innerHTML = '';
+            
+            if (!uiData || !uiData.elements) return;
+
+            uiData.elements.forEach((element, index) => {
+                const node = createTreeNode(element, index);
+                container.appendChild(node);
+            });
+        }
+
+        // Create tree node
+        function createTreeNode(element, index) {
+            const div = document.createElement('div');
+            div.className = 'tree-node';
+            div.dataset.index = index;
+            
+            const icon = element.clickable ? '🔘' : '📦';
+            const label = element.class.split('.').pop();
+            const id = element.id ? `#${element.id}` : '';
+            const desc = element.desc ? `"${element.desc.substring(0, 30)}${element.desc.length > 30 ? '...' : ''}"` : '';
+            
+            div.innerHTML = `
+                <span class="node-icon">${icon}</span>
+                <span class="node-label">${label}</span>
+                ${id ? `<span class="node-id">${id}</span>` : ''}
+                ${desc ? `<span class="node-desc">${desc}</span>` : ''}
+            `;
+            
+            div.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectElement(index);
+            });
+            
+            return div;
+        }
+
+        // Render overlays
+        function renderOverlays() {
+            const overlay = document.getElementById('overlay');
+            overlay.innerHTML = '';
+            
+            if (!uiData || !showOverlays) return;
+
+            const img = document.getElementById('screenshot');
+            const imgWidth = img.naturalWidth;
+            const imgHeight = img.naturalHeight;
+
+            uiData.elements.forEach((element, index) => {
+                if (!element.bounds || element.bounds.width === 0 || element.bounds.height === 0) return;
+
+                const box = document.createElement('div');
+                box.className = 'highlight-box';
+                box.dataset.index = index;
+                
+                const left = (element.bounds.left / imgWidth) * 100;
+                const top = (element.bounds.top / imgHeight) * 100;
+                const width = (element.bounds.width / imgWidth) * 100;
+                const height = (element.bounds.height / imgHeight) * 100;
+                
+                box.style.left = `${left}%`;
+                box.style.top = `${top}%`;
+                box.style.width = `${width}%`;
+                box.style.height = `${height}%`;
+                
+                box.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectElement(index);
+                });
+                
+                overlay.appendChild(box);
+            });
+        }
+
+        // Select element
+        function selectElement(index) {
+            selectedElement = index;
+            
+            // Update tree
+            document.querySelectorAll('.tree-node').forEach((node, i) => {
+                node.classList.toggle('selected', i === index);
+            });
+            
+            // Update overlays
+            document.querySelectorAll('.highlight-box').forEach((box, i) => {
+                box.classList.toggle('selected', parseInt(box.dataset.index) === index);
+            });
+            
+            // Update properties panel
+            showProperties(uiData.elements[index]);
+            
+            // Scroll to element in tree
+            const selectedNode = document.querySelector(`.tree-node[data-index="${index}"]`);
+            if (selectedNode) {
+                selectedNode.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        // Show properties
+        function showProperties(element) {
+            const panel = document.getElementById('propertiesPanel');
+            
+            panel.innerHTML = `
+                <h3>${element.class.split('.').pop()}</h3>
+                
+                <div class="property-group">
+                    <h4>Identification</h4>
+                    ${element.id ? `<div class="property"><span class="property-key">Resource ID</span><span class="property-value">${element.id}</span></div>` : ''}
+                    <div class="property"><span class="property-key">Class</span><span class="property-value">${element.class}</span></div>
+                    <div class="property"><span class="property-key">Package</span><span class="property-value">${element.package}</span></div>
+                    ${element.desc ? `<div class="property"><span class="property-key">Description</span><span class="property-value">${element.desc}</span></div>` : ''}
+                    ${element.text ? `<div class="property"><span class="property-key">Text</span><span class="property-value">${element.text}</span></div>` : ''}
+                </div>
+                
+                <div class="property-group">
+                    <h4>Layout</h4>
+                    <div class="property"><span class="property-key">Position</span><span class="property-value">(${element.bounds.left}, ${element.bounds.top})</span></div>
+                    <div class="property"><span class="property-key">Size</span><span class="property-value">${element.bounds.width} × ${element.bounds.height}</span></div>
+                    <div class="property"><span class="property-key">Bounds</span><span class="property-value">[${element.bounds.left},${element.bounds.top}][${element.bounds.right},${element.bounds.bottom}]</span></div>
+                </div>
+                
+                <div class="property-group">
+                    <h4>State</h4>
+                    <div class="property"><span class="property-key">Clickable</span><span class="property-value">${element.clickable ? '✓' : '✗'}</span></div>
+                    <div class="property"><span class="property-key">Enabled</span><span class="property-value">${element.enabled ? '✓' : '✗'}</span></div>
+                    <div class="property"><span class="property-key">Focusable</span><span class="property-value">${element.focusable ? '✓' : '✗'}</span></div>
+                    <div class="property"><span class="property-key">Focused</span><span class="property-value">${element.focused ? '✓' : '✗'}</span></div>
+                    <div class="property"><span class="property-key">Scrollable</span><span class="property-value">${element.scrollable ? '✓' : '✗'}</span></div>
+                    <div class="property"><span class="property-key">Selected</span><span class="property-value">${element.selected ? '✓' : '✗'}</span></div>
+                    <div class="property"><span class="property-key">Checkable</span><span class="property-value">${element.checkable ? '✓' : '✗'}</span></div>
+                    ${element.checkable ? `<div class="property"><span class="property-key">Checked</span><span class="property-value">${element.checked ? '✓' : '✗'}</span></div>` : ''}
+                </div>
+            `;
+        }
+
+        // Update stats
+        function updateStats() {
+            if (!uiData) return;
+            
+            document.getElementById('elementCount').textContent = uiData.elements.length;
+            document.getElementById('screenSize').textContent = `${uiData.screenWidth}×${uiData.screenHeight}`;
+        }
+
+        // Search functionality
+        document.getElementById('searchBox').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            document.querySelectorAll('.tree-node').forEach((node, index) => {
+                const element = uiData.elements[index];
+                const matches = 
+                    element.class.toLowerCase().includes(query) ||
+                    (element.id && element.id.toLowerCase().includes(query)) ||
+                    (element.desc && element.desc.toLowerCase().includes(query)) ||
+                    (element.text && element.text.toLowerCase().includes(query));
+                
+                node.style.display = matches ? 'block' : 'none';
+                node.classList.toggle('highlighted', matches && query.length > 0);
+            });
+        });
+
+        // Toggle overlays
+        document.getElementById('toggleOverlayBtn').addEventListener('click', (e) => {
+            showOverlays = !showOverlays;
+            e.target.classList.toggle('active', showOverlays);
+            renderOverlays();
+        });
+
+        // Refresh
+        document.getElementById('refreshBtn').addEventListener('click', async () => {
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Refreshing...';
+            
+            try {
+                await fetch('/refresh');
+                await loadUIData();
+                location.reload();
+            } catch (error) {
+                console.error('Refresh failed:', error);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 Refresh';
+            }
+        });
+
+        // Screenshot
+        document.getElementById('screenshotBtn').addEventListener('click', () => {
+            const img = document.getElementById('screenshot');
+            const link = document.createElement('a');
+            link.href = img.src;
+            link.download = 'screenshot.png';
+            link.click();
+        });
+
+        // Load screenshot
+        document.getElementById('screenshot').src = 'screen.png';
+        document.getElementById('screenshot').onload = () => {
+            renderOverlays();
+        };
+
+        // Initialize
+        loadUIData();
+    </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Audit data (device-specific)
+screen.png
+window_dump.xml
+ui_data.json
+accessibility_report.json
+tab_order_report.json
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
